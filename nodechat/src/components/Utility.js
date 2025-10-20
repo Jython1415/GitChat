@@ -3,7 +3,7 @@ import { getOutgoers, getIncomers } from '@xyflow/react';
 export async function sendConversationRequest(endpoint, conversation, onChunkReceived) {
   try {
     // Make the POST request and handle streaming response
-    const response = await fetch(`http://localhost:8000/${endpoint}`, {
+    const response = await fetch(`/${endpoint}`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
