@@ -20,39 +20,31 @@ GitChat is a non-linear chat interface for LLM interactions. It treats conversat
 - Nodes can have multiple parents (merged contexts) and multiple children (branched conversations)
 - Conversation history is traversed recursively from any node to build context for LLM requests
 
+**Persistence (SQLite):**
+- Auto-saves nodes/edges with 500ms debounce (NodeChat.js)
+- Database schema: conversations, nodes (with position), edges
+- `api.js` client handles REST calls, `db.js` uses better-sqlite3 prepared statements
+- Conversation ID stored in localStorage, loads on mount
+
 **Context Building (Utility.js):**
 - `getConversationHistory(node, nodes, edges)` recursively traverses parent nodes to build complete context
-- The backend receives a tree-structured JSON representing the conversation history
+- Backend receives tree-structured JSON, formats for OpenAI API
 - Each node includes: id, role (user/assistant), parent IDs, content, child IDs
 
 **Response Regeneration:**
-- When a user input is edited, all descendant LLM responses are regenerated in cascade
-- Uses `findAllDescendants()` to identify affected nodes
-- Each LLM response regenerates based on its complete ancestor chain
+- When user input edited, all descendant LLM responses regenerate in cascade via `findAllDescendants()`
 
 ## Development Commands
 
-### Frontend (nodechat/)
+**Docker (production):** `docker-compose up` - Single container on port 3000, data in `./data/gitchat.db`
+
+**Dev mode:** Backend (port 8000) + Frontend (port 3000 with proxy):
 ```bash
-cd nodechat
-npm install          # Install dependencies
-npm start            # Start development server (http://localhost:3000)
-npm run build        # Build for production
-npm test             # Run tests
+# Backend: cd server && npm install && npm start
+# Frontend: cd nodechat && npm install && npm start
 ```
 
-### Backend (server/)
-```bash
-cd server
-npm install          # Install dependencies
-npm start            # Start server (http://localhost:8000)
-npm run dev          # Start with nodemon for auto-restart
-```
-
-**Required:** Create `.env` file in `server/` with:
-```
-OPENAI_API_KEY=your_api_key_here
-```
+**Required:** `.env` file with `OPENAI_API_KEY=...`
 
 ## Key Components
 
@@ -81,11 +73,10 @@ OPENAI_API_KEY=your_api_key_here
 - `findAllDescendants()` / `findAllPrecedents()`: Graph traversal utilities
 
 ### server.js (Backend)
-- Single `/generate` endpoint for streaming LLM responses
+- REST API: `/api/conversations`, `/api/nodes`, `/api/edges` for CRUD operations
+- `/generate` endpoint: streams LLM responses via SSE, uses GPT-4o
 - Loads system prompt from `llm-branched-conversation-prompt.md` on startup
-- Receives conversation history as tree structure, formats for OpenAI API
-- Streams response chunks via Server-Sent Events (SSE)
-- Uses GPT-4o model
+- PORT env var: 8000 (dev) or 3000 (Docker)
 
 ## Development Notes
 
