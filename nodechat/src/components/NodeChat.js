@@ -1,4 +1,4 @@
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useRef, useState, useEffect } from 'react';
 import {
   ReactFlow,
   MiniMap,
@@ -17,6 +17,7 @@ import UserInputNode from './UserInputNode';
 import LLMResponseNode from './LLMResponseNode';
 import CustomEdge from './CustomEdge';
 import { sendConversationRequest, getConversationHistory } from './Utility';
+import { api } from '../api';
 
 const nodeTypes = {
   userInput: UserInputNode,
@@ -42,6 +43,105 @@ function NodeChat() {
     id: MENU_ID,
   });
   const currentLlmNodeId = useRef(null);
+  const [conversationId, setConversationId] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const saveTimeoutRef = useRef(null);
+
+  // Load conversation on mount
+  useEffect(() => {
+    async function loadConversation() {
+      try {
+        const storedId = localStorage.getItem('currentConversationId');
+        let convId = storedId;
+
+        if (!convId) {
+          // Create new conversation
+          convId = crypto.randomUUID();
+          const conv = await api.createConversation(convId, 'New Conversation');
+          localStorage.setItem('currentConversationId', convId);
+        } else {
+          // Try to load existing conversation
+          try {
+            const data = await api.getConversation(convId);
+
+            // Convert database format to React Flow format
+            const loadedNodes = data.nodes.map(node => ({
+              id: node.id,
+              type: node.type,
+              data: { text: node.content },
+              position: { x: node.position_x, y: node.position_y },
+            }));
+
+            const loadedEdges = data.edges.map(edge => ({
+              id: edge.id,
+              source: edge.source_id,
+              target: edge.target_id,
+              data: { onEdgeClick },
+              type: 'custom',
+            }));
+
+            setNodes(loadedNodes);
+            setEdges(loadedEdges);
+          } catch (error) {
+            // Conversation doesn't exist, create new one
+            console.log('Creating new conversation');
+            await api.createConversation(convId, 'New Conversation');
+          }
+        }
+
+        setConversationId(convId);
+      } catch (error) {
+        console.error('Error loading conversation:', error);
+      } finally {
+        setIsLoading(false);
+      }
+    }
+
+    loadConversation();
+  }, [setNodes, setEdges]);
+
+  // Auto-save with debounce
+  const saveConversation = useCallback(() => {
+    if (!conversationId || isLoading) return;
+
+    if (saveTimeoutRef.current) {
+      clearTimeout(saveTimeoutRef.current);
+    }
+
+    saveTimeoutRef.current = setTimeout(async () => {
+      try {
+        // Save all nodes
+        for (const node of nodes) {
+          await api.saveNode({
+            id: node.id,
+            conversationId,
+            type: node.type,
+            content: node.data.text,
+            position: node.position,
+          });
+        }
+
+        // Save all edges
+        for (const edge of edges) {
+          await api.saveEdge({
+            id: edge.id,
+            conversationId,
+            source: edge.source,
+            target: edge.target,
+          });
+        }
+
+        console.log('Conversation saved');
+      } catch (error) {
+        console.error('Error saving conversation:', error);
+      }
+    }, 500);
+  }, [conversationId, nodes, edges, isLoading]);
+
+  // Trigger save when nodes or edges change
+  useEffect(() => {
+    saveConversation();
+  }, [nodes, edges, saveConversation]);
 
   const onEdgeClick = useCallback((edgeId) => {
     setEdges((eds) => eds.filter((e) => e.id !== edgeId));
@@ -229,6 +329,14 @@ function NodeChat() {
       // Handle error (e.g., show error message to user)
     }
   }, [message, getSelectedNode, addNode, setSelectNode, reactFlow, nodes, onChunkReceived]);
+
+  if (isLoading) {
+    return (
+      <div className="h-full flex items-center justify-center">
+        <div className="text-xl text-gray-600">Loading conversation...</div>
+      </div>
+    );
+  }
 
   return (
     <div className="h-full relative" ref={reactFlowWrapper}>

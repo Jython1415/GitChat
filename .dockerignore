@@ -1,0 +1,12 @@
+node_modules
+npm-debug.log
+.git
+.gitignore
+data
+*.md
+!server/llm-branched-conversation-prompt.md
+nodechat/build
+nodechat/node_modules
+server/node_modules
+.env
+.DS_Store

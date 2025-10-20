@@ -53,42 +53,80 @@ https://github.com/user-attachments/assets/f4d123f3-4b2d-4c8d-94b2-034a1acaa00d
 
 ## Getting Started
 
-### Prerequisites
+### Quick Start with Docker (Recommended)
 
-- Node.js (version 14 or later)
-- npm (usually comes with Node.js)
-
-### Installation
+The easiest way to run GitChat is with Docker:
 
 1. Clone the repository:
-   ```
+   ```bash
    git clone https://github.com/DrustZ/GitChat
-   ```
-
-2. Navigate to the project directory:
-   ```
    cd GitChat
    ```
 
-3. For the webapp, install dependencies:
-   ```
-   cd nodechat
-   npm install
-   ```
-
-4. Start the webapp:
-   ```
-   npm start
+2. Create a `.env` file with your OpenAI API key:
+   ```bash
+   cp .env.example .env
+   # Edit .env and add your OPENAI_API_KEY
    ```
 
-5. Do it again for the server (remember to create a .env for your openai key `OPENAI_API_KEY = `):
+3. Start with Docker Compose:
+   ```bash
+   docker-compose up -d
    ```
+
+4. Open your browser and visit `http://localhost:3000`
+
+All conversations are automatically saved to `./data/gitchat.db` and will persist across restarts.
+
+**To backup your conversations:**
+```bash
+cp -r data data-backup
+```
+
+**To stop the application:**
+```bash
+docker-compose down
+```
+
+### Development Setup (Without Docker)
+
+If you want to develop GitChat locally:
+
+#### Prerequisites
+- Node.js (version 20 or later)
+- npm (usually comes with Node.js)
+
+#### Installation
+
+1. Clone the repository and navigate to the project:
+   ```bash
+   git clone https://github.com/DrustZ/GitChat
+   cd GitChat
+   ```
+
+2. Create a `.env` file in the `server` directory:
+   ```bash
+   cp .env.example server/.env
+   # Edit server/.env and add your OPENAI_API_KEY
+   ```
+
+3. Install and start the backend server:
+   ```bash
    cd server
    npm install
    npm start
    ```
 
-5. Open your browser and visit `http://localhost:3000` to see the application.
+4. In a new terminal, install and start the frontend:
+   ```bash
+   cd nodechat
+   npm install
+   npm start
+   ```
+
+5. Open your browser and visit `http://localhost:3000`
+
+The frontend (port 3000) will proxy API requests to the backend (port 8000).
 
 ## Usage
 
