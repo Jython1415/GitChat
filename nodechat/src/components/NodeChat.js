@@ -148,12 +148,18 @@ function NodeChat() {
   }, [setEdges]);
 
   const onConnect = useCallback(
-    (params) => setEdges((eds) => eds.concat({ 
-      ...params, 
-      id: `e${params.source}-${params.target}-${Date.now()}`,
-      data: { onEdgeClick },
-      type: 'custom' 
-    })),
+    (params) => setEdges((eds) => {
+      // Remove any existing parent edges for the target node (enforce single parent)
+      const filteredEdges = eds.filter((e) => e.target !== params.target);
+
+      // Add the new edge
+      return filteredEdges.concat({
+        ...params,
+        id: `e${params.source}-${params.target}-${Date.now()}`,
+        data: { onEdgeClick },
+        type: 'custom'
+      });
+    }),
     [onEdgeClick, setEdges]
   );
 
