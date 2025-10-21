@@ -74,34 +74,19 @@ export function findAllPrecedents(nodeId, nodes, edges) {
 export function getConversationHistory(node, nodes, edges) {
   const history = [];
   const nodeMap = new Map(nodes.map(n => [n.id, n]));
+  let currentNode = node;
 
-  function processNode(currentNode) {
-    if (!currentNode) return;
-
-    const nodeHistory = {
-      id: currentNode.id,
+  // Traverse backwards through parent nodes to build linear conversation history
+  while (currentNode) {
+    history.unshift({
       role: currentNode.type === 'userInput' ? 'user' : 'assistant',
-      parent: [],
-      content: currentNode.data.text,
-      children: []
-    };
+      content: currentNode.data.text
+    });
 
-    // Find parent nodes
+    // Find parent node (only one parent per node now)
     const incomers = getIncomers({ id: currentNode.id }, nodes, edges);
-    nodeHistory.parent = incomers.map(incomer => incomer.id);
-
-    if (node.id !== currentNode.id) {
-      // Find child nodes
-      const outgoers = getOutgoers({ id: currentNode.id }, nodes, edges);
-      nodeHistory.children = outgoers.map(outgoer => outgoer.id);
-    }
-    history.unshift(nodeHistory);
-
-    // Process parent nodes recursively
-    incomers.forEach(incomer => processNode(nodeMap.get(incomer.id)));
+    currentNode = incomers.length > 0 ? nodeMap.get(incomers[0].id) : null;
   }
 
-  // Start processing from the given node
-  processNode(node);
   return history;
 }
