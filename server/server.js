@@ -146,7 +146,7 @@ app.delete('/api/edges/:id', (req, res) => {
 
 app.post("/generate", async (req, res) => {
   try {
-    const data = req.body;
+    const { conversation } = req.body;
 
     res.writeHead(200, {
       'Content-Type': 'text/event-stream',
@@ -154,12 +154,16 @@ app.post("/generate", async (req, res) => {
       'Connection': 'keep-alive'
     });
 
+    // Conversation is now a simple array of {role, content} objects
+    // Prepend system prompt to the conversation
+    const messages = [
+      { role: "system", content: systemPrompt },
+      ...conversation
+    ];
+
     const stream = await openai.chat.completions.create({
       model: "gpt-4o",
-      messages: [
-        { role: "system", content: systemPrompt },
-        { role: "user", content: JSON.stringify(data) }
-      ],
+      messages: messages,
       stream: true,
     });
 
