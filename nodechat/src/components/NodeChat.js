@@ -239,24 +239,10 @@ function NodeChat() {
 
   const handleReplicate = useCallback(async ({ props }) => {
     const { node } = props;
-    //add a small random offset to the new node
-    const newNode = await addNode(node.type, node, { x: 200 + (Math.random()-0.5) * 100, y: (Math.random()-0.5) * 10 }, node.data.text, false);
-    
-    // Replicate upstream connections
-    edges.forEach((edge) => {
-      if (edge.target === node.id) {
-        setEdges((eds) =>
-          eds.concat({
-            id: `e${edge.source}-${newNode.id}`,
-            source: edge.source,
-            target: newNode.id,
-            data: { onEdgeClick },
-            type: 'custom',
-          })
-        );
-      }
-    });
-  }, [addNode, edges, onEdgeClick, setEdges]);
+    // Add a small random offset to the new node
+    // Note: Does not replicate parent edges - replicated node starts with no parent
+    await addNode(node.type, node, { x: 200 + (Math.random()-0.5) * 100, y: (Math.random()-0.5) * 10 }, node.data.text, false);
+  }, [addNode]);
 
   const handleCreateConnectedNode = useCallback(({ props }) => {
     const { node } = props;
