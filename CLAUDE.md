@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-GitChat is a non-linear chat interface for LLM interactions. It treats conversations as a flowchart structure where messages are nodes that can branch, merge, and be rewired. Unlike traditional linear chat interfaces, users can create parallel conversation branches, merge contexts, and regenerate responses while maintaining multiple conversation threads.
+GitChat is a non-linear chat interface for LLM interactions. It treats conversations as a flowchart structure where messages are nodes that can branch and be rewired. Unlike traditional linear chat interfaces, users can create parallel conversation branches and regenerate responses while maintaining multiple conversation threads. Each node can have at most one parent, creating a tree structure with branching but no merging.
 
 ## Architecture
 
@@ -17,8 +17,9 @@ GitChat is a non-linear chat interface for LLM interactions. It treats conversat
 
 **Node-Based Conversation Model:**
 - Each message is a node with a unique ID, type (userInput/llmResponse), and connections (parent/child edges)
-- Nodes can have multiple parents (merged contexts) and multiple children (branched conversations)
-- Conversation history is traversed recursively from any node to build context for LLM requests
+- Each node has at most one parent and can have multiple children (branched conversations)
+- When connecting a new parent to a node, any existing parent edge is automatically replaced
+- Conversation history is traversed backwards through the single-parent chain to build context for LLM requests
 
 **Persistence (SQLite):**
 - Auto-saves nodes/edges with 500ms debounce (NodeChat.js)
@@ -27,9 +28,9 @@ GitChat is a non-linear chat interface for LLM interactions. It treats conversat
 - Conversation ID stored in localStorage, loads on mount
 
 **Context Building (Utility.js):**
-- `getConversationHistory(node, nodes, edges)` recursively traverses parent nodes to build complete context
-- Backend receives tree-structured JSON, formats for OpenAI API
-- Each node includes: id, role (user/assistant), parent IDs, content, child IDs
+- `getConversationHistory(node, nodes, edges)` traverses backwards through parent chain to build linear conversation history
+- Returns simple array of `{role, content}` messages in standard OpenAI format
+- Backend receives linear conversation array and passes directly to OpenAI API
 
 **Response Regeneration:**
 - When user input edited, all descendant LLM responses regenerate in cascade via `findAllDescendants()`
@@ -52,7 +53,8 @@ GitChat is a non-linear chat interface for LLM interactions. It treats conversat
 - Manages React Flow state (nodes, edges) via `useNodesState` and `useEdgesState`
 - `addNode()`: Creates new nodes at viewport center or relative to source node with random offsets
 - `handleSendMessage()`: Creates user input → LLM response node pair, builds context, streams response
-- `onConnect()`: Creates custom edges with delete functionality
+- `onConnect()`: Creates custom edges with delete functionality; automatically removes existing parent edges to enforce single-parent rule
+- `handleReplicate()`: Duplicates a node without copying parent edges
 - Context menu: Right-click operations (replicate node, create connected node)
 
 ### UserInputNode.js
@@ -69,7 +71,7 @@ GitChat is a non-linear chat interface for LLM interactions. It treats conversat
 
 ### Utility.js
 - `sendConversationRequest()`: Handles SSE streaming from backend
-- `getConversationHistory()`: Builds tree-structured conversation context
+- `getConversationHistory()`: Builds linear conversation array by traversing backwards through single-parent chain
 - `findAllDescendants()` / `findAllPrecedents()`: Graph traversal utilities
 
 ### server.js (Backend)
@@ -83,7 +85,7 @@ GitChat is a non-linear chat interface for LLM interactions. It treats conversat
 - **Node Positioning:** Uses random offsets when creating nodes to prevent perfect overlaps (see `currentOverlapOffset` and randomization in `addNode()`)
 - **Streaming Pattern:** Backend streams via SSE, frontend buffers and parses `data:` chunks
 - **Graph State Synchronization:** Uses `reactFlow.getNodes()` and `reactFlow.getEdges()` to get current state before operations
-- **System Prompt:** The LLM receives special instructions about handling branched/merged conversations (see `llm-branched-conversation-prompt.md`)
+- **System Prompt:** The LLM receives special instructions about handling branched conversations (see `llm-branched-conversation-prompt.md`)
 
 ## Common Tasks
 
@@ -97,6 +99,6 @@ GitChat is a non-linear chat interface for LLM interactions. It treats conversat
 - Restart server to reload system prompt
 
 **Changing conversation history format:**
-- Update `getConversationHistory()` in Utility.js
-- Update backend's expectation of the JSON structure
-- Update system prompt if needed
+- Update `getConversationHistory()` in Utility.js to change how the linear array is built
+- Update backend's `/generate` endpoint if changing the message format
+- Update system prompt if needed to reflect format changes
